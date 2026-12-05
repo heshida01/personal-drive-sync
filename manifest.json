@@ -1,0 +1,9 @@
+{
+  "id": "personal-drive-sync",
+  "name": "Personal Drive Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Two-way sync between this vault and your own Google Drive, using your own Google Cloud OAuth client. No third-party servers.",
+  "author": "shida",
+  "isDesktopOnly": false
+}
