@@ -1605,9 +1605,15 @@ ${r.conflicts.join("\n")}`, 15e3);
     return SETUP_PREFIX + utf8ToB64(JSON.stringify({ c: s.clientId, s: s.clientSecret, r: s.refreshToken, v: s.vaultKey }));
   }
   async importSetupCode(code) {
-    const t = code.trim();
-    if (!t.startsWith(SETUP_PREFIX)) throw new Error("\u8FD9\u4E0D\u662F\u672C\u63D2\u4EF6\u7684\u8BBE\u7F6E\u7801");
-    const j = JSON.parse(b64ToUtf8(t.slice(SETUP_PREFIX.length)));
+    const raw = String(code ?? "").replace(/[\s\u200B-\u200D\uFEFF\u00A0]+/g, "");
+    const m = raw.match(/PDS1[:：]([A-Za-z0-9+/=_-]+)/i);
+    if (!m) {
+      const preview = raw.length ? raw.slice(0, 12) : "(\u7A7A)";
+      throw new Error(`\u8FD9\u4E0D\u662F\u672C\u63D2\u4EF6\u7684\u8BBE\u7F6E\u7801\uFF08\u6536\u5230\u957F\u5EA6 ${raw.length}\uFF0C\u5F00\u5934 ${preview}\uFF09`);
+    }
+    let b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const j = JSON.parse(b64ToUtf8(b64));
     if (!j.c || !j.s || !j.r || !j.v) throw new Error("\u8BBE\u7F6E\u7801\u4E0D\u5B8C\u6574");
     const s = this.data.settings;
     const vaultChanged = s.vaultKey !== j.v;
@@ -1664,14 +1670,29 @@ var SyncSettingTab = class extends import_obsidian2.PluginSettingTab {
         new import_obsidian2.Notice("\u8BBE\u7F6E\u7801\u5DF2\u590D\u5236\u3002iPhone \u4E0A\u53EF\u4EE5\u76F4\u63A5\u7C98\u8D34\uFF08\u540C\u4E00 Apple ID \u7684\u901A\u7528\u526A\u8D34\u677F\uFF09");
       }));
     }
-    let code = "";
-    new import_obsidian2.Setting(el).setName("\u5BFC\u5165\u8BBE\u7F6E\u7801").setDesc("\u5728\u624B\u673A\u4E0A\u7C98\u8D34\u7535\u8111\u7AEF\u590D\u5236\u7684\u8BBE\u7F6E\u7801").addText((t) => t.setPlaceholder("PDS1:\u2026").onChange((v) => code = v)).addButton((b) => b.setButtonText("\u5BFC\u5165").setCta().onClick(async () => {
+    let codeInput = null;
+    new import_obsidian2.Setting(el).setName("\u5BFC\u5165\u8BBE\u7F6E\u7801").setDesc("\u5728\u624B\u673A\u4E0A\u7C98\u8D34\u7535\u8111\u7AEF\u590D\u5236\u7684\u8BBE\u7F6E\u7801\uFF0C\u6216\u76F4\u63A5\u70B9\u300C\u4ECE\u526A\u8D34\u677F\u5BFC\u5165\u300D").addTextArea((t) => {
+      codeInput = t;
+      t.setPlaceholder("PDS1:\u2026");
+      t.inputEl.rows = 3;
+    }).addButton((b) => b.setButtonText("\u4ECE\u526A\u8D34\u677F\u5BFC\u5165").onClick(async () => {
       try {
-        await p.importSetupCode(code);
+        const clip = await navigator.clipboard.readText();
+        if (codeInput) codeInput.setValue(clip);
+        await p.importSetupCode(clip);
         new import_obsidian2.Notice("\u2705 \u8BBE\u7F6E\u7801\u5BFC\u5165\u6210\u529F\uFF0C\u53EF\u4EE5\u5F00\u59CB\u540C\u6B65\u4E86");
         this.display();
       } catch (e) {
-        new import_obsidian2.Notice(`\u5BFC\u5165\u5931\u8D25\uFF1A${errMsg2(e)}`);
+        new import_obsidian2.Notice(`\u5BFC\u5165\u5931\u8D25\uFF1A${errMsg2(e)}`, 1e4);
+      }
+    })).addButton((b) => b.setButtonText("\u5BFC\u5165").setCta().onClick(async () => {
+      try {
+        const val = codeInput ? codeInput.getValue() : "";
+        await p.importSetupCode(val);
+        new import_obsidian2.Notice("\u2705 \u8BBE\u7F6E\u7801\u5BFC\u5165\u6210\u529F\uFF0C\u53EF\u4EE5\u5F00\u59CB\u540C\u6B65\u4E86");
+        this.display();
+      } catch (e) {
+        new import_obsidian2.Notice(`\u5BFC\u5165\u5931\u8D25\uFF1A${errMsg2(e)}`, 1e4);
       }
     }));
     el.createEl("h3", { text: "\u540C\u6B65" });
